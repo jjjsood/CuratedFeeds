@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Curated Feeds — Test UI</title>
+<style>
+  :root {
+    --bg: #0f1115;
+    --panel: #171a21;
+    --panel2: #1e222b;
+    --border: #2a2f3a;
+    --text: #e6e8ec;
+    --muted: #9aa3b2;
+    --accent: #5b9dff;
+    --good: #3fb950;
+    --bad: #f85149;
+    --warn: #d29922;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font: 14px/1.5 system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+  }
+  header {
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  header h1 { font-size: 16px; margin: 0; }
+  header .health { font-size: 12px; color: var(--muted); margin-left: auto; }
+  nav {
+    display: flex;
+    gap: 4px;
+    padding: 8px 20px 0;
+    border-bottom: 1px solid var(--border);
+    flex-wrap: wrap;
+  }
+  nav button {
+    background: none;
+    border: none;
+    color: var(--muted);
+    padding: 8px 14px;
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    font-size: 13px;
+  }
+  nav button.active { color: var(--text); border-bottom-color: var(--accent); }
+  main { padding: 20px; max-width: 1100px; }
+  section { display: none; }
+  section.active { display: block; }
+  h2 { font-size: 15px; margin: 0 0 12px; }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px;
+    margin-bottom: 16px;
+  }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  input, textarea, select {
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 6px;
+    padding: 7px 10px;
+    font: inherit;
+  }
+  input, select { min-width: 160px; }
+  textarea { width: 100%; min-height: 220px; font-family: ui-monospace, monospace; resize: vertical; }
+  button.btn {
+    background: var(--accent);
+    border: none;
+    color: #fff;
+    padding: 7px 14px;
+    border-radius: 6px;
+    cursor: pointer;
+    font: inherit;
+  }
+  button.btn.ghost { background: var(--panel2); border: 1px solid var(--border); color: var(--text); }
+  button.btn.danger { background: var(--bad); }
+  button.btn:active { transform: translateY(1px); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; }
+  a { color: var(--accent); }
+  .pill { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 11px; border: 1px solid var(--border); }
+  .pill.active { color: var(--good); border-color: var(--good); }
+  .pill.paused { color: var(--warn); border-color: var(--warn); }
+  .pill.removed { color: var(--bad); border-color: var(--bad); }
+  .pill.succeeded { color: var(--good); border-color: var(--good); }
+  .pill.failed { color: var(--bad); border-color: var(--bad); }
+  .pill.running, .pill.queued { color: var(--accent); border-color: var(--accent); }
+  .muted { color: var(--muted); }
+  pre {
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 12px;
+    overflow: auto;
+    font-size: 12px;
+    max-height: 360px;
+  }
+  #toast {
+    position: fixed; bottom: 20px; right: 20px;
+    background: var(--panel2); border: 1px solid var(--border);
+    border-radius: 8px; padding: 10px 14px; max-width: 360px;
+    opacity: 0; transition: opacity .2s; pointer-events: none;
+  }
+  #toast.show { opacity: 1; }
+  #toast.err { border-color: var(--bad); }
+  .score { font-variant-numeric: tabular-nums; }
+  .kw { color: var(--muted); font-size: 11px; }
+  details summary { cursor: pointer; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Curated Feeds — Test UI</h1>
+  <span class="health" id="health">checking…</span>
+</header>
+
+<nav id="nav">
+  <button data-tab="posts" class="active">Posts</button>
+  <button data-tab="sources">Sources</button>
+  <button data-tab="jobs">Jobs</button>
+  <button data-tab="profiles">Profiles</button>
+  <button data-tab="admin">Admin</button>
+</nav>
+
+<main>
+  <!-- POSTS -->
+  <section id="tab-posts" class="active">
+    <div class="card">
+      <h2>Visible posts</h2>
+      <div class="row">
+        <input id="posts-source" type="number" placeholder="source_id (optional)" />
+        <input id="posts-limit" type="number" value="50" placeholder="limit" />
+        <button class="btn" onclick="loadPosts()">Load</button>
+      </div>
+    </div>
+    <div class="card">
+      <table>
+        <thead><tr><th>id</th><th>title</th><th>post score</th><th>src</th><th>date</th><th></th></tr></thead>
+        <tbody id="posts-body"><tr><td colspan="6" class="muted">no data</td></tr></tbody>
+      </table>
+    </div>
+    <div class="card" id="post-detail" style="display:none"></div>
+  </section>
+
+  <!-- SOURCES -->
+  <section id="tab-sources">
+    <div class="card">
+      <h2>Add source</h2>
+      <div class="row">
+        <input id="src-url" placeholder="https://example.com/feed.xml" style="flex:1" />
+        <input id="src-name" placeholder="name" />
+        <button class="btn" onclick="createSource()">Create</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="row" style="margin-bottom:12px">
+        <h2 style="margin:0">Sources</h2>
+        <button class="btn ghost" onclick="loadSources()" style="margin-left:auto">Refresh</button>
+      </div>
+      <table>
+        <thead><tr><th>id</th><th>name</th><th>score</th><th>posts</th><th>status</th><th>last fetch</th><th>actions</th></tr></thead>
+        <tbody id="sources-body"><tr><td colspan="7" class="muted">no data</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- JOBS -->
+  <section id="tab-jobs">
+    <div class="card">
+      <h2>Trigger</h2>
+      <div class="row">
+        <input id="job-limit" type="number" value="10" placeholder="limit" />
+        <button class="btn" onclick="triggerJob('workflow')">Run workflow</button>
+        <button class="btn ghost" onclick="triggerJob('import')">Import all</button>
+        <button class="btn ghost" onclick="triggerJob('discover')">Discover</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="row" style="margin-bottom:12px">
+        <h2 style="margin:0">Jobs</h2>
+        <label class="muted" style="margin-left:auto"><input type="checkbox" id="jobs-auto" onchange="toggleAuto()"> auto-refresh 3s</label>
+        <button class="btn ghost" onclick="loadJobs()">Refresh</button>
+      </div>
+      <table>
+        <thead><tr><th>id</th><th>type</th><th>status</th><th>created</th><th>finished</th><th></th></tr></thead>
+        <tbody id="jobs-body"><tr><td colspan="6" class="muted">no data</td></tr></tbody>
+      </table>
+    </div>
+    <div class="card" id="job-detail" style="display:none"></div>
+  </section>
+
+  <!-- PROFILES -->
+  <section id="tab-profiles">
+    <div class="card">
+      <div class="row" style="margin-bottom:12px">
+        <h2 style="margin:0">Profile</h2>
+        <select id="profile-name" onchange="loadProfile()" style="margin-left:auto">
+          <option value="reader-profile">reader-profile</option>
+          <option value="topics">topics</option>
+        </select>
+        <button class="btn ghost" onclick="loadProfile()">Load</button>
+        <button class="btn" onclick="saveProfile()">Save</button>
+      </div>
+      <textarea id="profile-content" placeholder="load a profile…"></textarea>
+    </div>
+  </section>
+
+  <!-- ADMIN -->
+  <section id="tab-admin">
+    <div class="card">
+      <h2>Cleanup</h2>
+      <p class="muted">Deletes all sources, posts, feedback. Refused while a job runs.</p>
+      <button class="btn danger" onclick="cleanup()">Reset all data</button>
+    </div>
+  </section>
+</main>
+
+<div id="toast"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+
+// Backend base URL.
+// - Served at /ui: relative paths follow the current host (works from any IP, no config).
+// - Opened via file:// or against a remote container: pass ?api=http://host:8000 once
+//   (persisted in localStorage), else fall back to localhost.
+const _apiParam = new URLSearchParams(location.search).get("api");
+if (_apiParam !== null) localStorage.setItem("apiBase", _apiParam.replace(/\/$/, ""));
+const API_BASE =
+  _apiParam !== null
+    ? _apiParam.replace(/\/$/, "")
+    : location.protocol === "file:"
+      ? (localStorage.getItem("apiBase") || "http://localhost:8000")
+      : "";
+
+// ── helpers ──────────────────────────────────────────────────────────────────
+function toast(msg, err = false) {
+  const t = $("toast");
+  t.textContent = msg;
+  t.className = "show" + (err ? " err" : "");
+  clearTimeout(t._t);
+  t._t = setTimeout(() => (t.className = ""), 3500);
+}
+
+async function api(path, opts = {}) {
+  const res = await fetch(API_BASE + path, {
+    headers: { "Content-Type": "application/json" },
+    ...opts,
+  });
+  const text = await res.text();
+  let data = null;
+  try { data = text ? JSON.parse(text) : null; } catch { data = text; }
+  if (!res.ok) {
+    const detail = data && data.detail ? data.detail : res.statusText;
+    throw new Error(`${res.status} ${detail}`);
+  }
+  return data;
+}
+
+const fmt = (d) => (d ? new Date(d.endsWith("Z") || d.includes("+") ? d : d + "Z").toLocaleString() : "—");
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const score = (n) => (n == null ? "—" : Number(n).toFixed(1));
+
+// ── tabs ─────────────────────────────────────────────────────────────────────
+$("nav").addEventListener("click", (e) => {
+  const tab = e.target.dataset.tab;
+  if (!tab) return;
+  document.querySelectorAll("nav button").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
+  document.querySelectorAll("section").forEach((s) => s.classList.toggle("active", s.id === "tab-" + tab));
+  if (tab === "sources") loadSources();
+  if (tab === "jobs") loadJobs();
+  if (tab === "posts") loadPosts();
+  if (tab === "profiles") loadProfile();
+});
+
+// ── health ───────────────────────────────────────────────────────────────────
+async function health() {
+  try {
+    const h = await api("/health");
+    $("health").textContent = `status: ${h.status} · claude: ${h.claude_logged_in ? "✓" : "✗"}`;
+  } catch (e) {
+    $("health").textContent = "API unreachable";
+  }
+}
+
+// ── posts ────────────────────────────────────────────────────────────────────
+async function loadPosts() {
+  const src = $("posts-source").value.trim();
+  const limit = $("posts-limit").value || 50;
+  let q = `/posts?limit=${limit}`;
+  if (src) q += `&source_id=${src}`;
+  try {
+    const posts = await api(q);
+    $("posts-body").innerHTML = posts.length
+      ? posts.map((p) => `
+        <tr>
+          <td>${p.id}</td>
+          <td><a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.title)}</a><br><span class="kw">${(p.keywords || []).map(esc).join(", ")}</span></td>
+          <td class="score"><b>${score(p.post_score)}</b></td>
+          <td>${p.source_id}</td>
+          <td class="muted">${fmt(p.published_at || p.created_at)}</td>
+          <td><button class="btn ghost" onclick="postDetail(${p.id})">view</button></td>
+        </tr>`).join("")
+      : `<tr><td colspan="6" class="muted">no visible posts</td></tr>`;
+  } catch (e) { toast(e.message, true); }
+}
+
+async function postDetail(id) {
+  try {
+    const p = await api(`/posts/${id}`);
+    $("post-detail").style.display = "block";
+    $("post-detail").innerHTML = `
+      <div class="row" style="margin-bottom:8px">
+        <h2 style="margin:0">${esc(p.title)}</h2>
+        <button class="btn ghost" style="margin-left:auto" onclick="$('post-detail').style.display='none'">close</button>
+      </div>
+      <p class="muted">${esc(p.url)}</p>
+      <p><b>TLDR:</b> ${esc(p.tldr) || "<span class='muted'>none</span>"}</p>
+      <p class="kw">keywords: ${(p.keywords || []).map(esc).join(", ") || "—"}</p>
+      <textarea id="fb-comment" rows="2" placeholder="optional comment — applied to profiles on next workflow run" style="width:100%;margin:10px 0"></textarea>
+      <div class="row" style="margin:0 0 10px">
+        <button class="btn" onclick="vote(${p.id}, 'up')">👍 up</button>
+        <button class="btn ghost" onclick="vote(${p.id}, 'down')">👎 down</button>
+      </div>
+      <details><summary>extracted content</summary><pre>${esc(p.content_text) || "—"}</pre></details>`;
+    $("post-detail").scrollIntoView({ behavior: "smooth" });
+  } catch (e) { toast(e.message, true); }
+}
+
+async function vote(id, v) {
+  try {
+    const el = $("fb-comment");
+    const message = el && el.value.trim() ? el.value.trim() : null;
+    await api(`/posts/${id}/feedback`, { method: "POST", body: JSON.stringify({ vote: v, message }) });
+    if (el) el.value = "";
+    toast(message ? `feedback ${v} + comment saved` : `feedback ${v} saved`);
+  } catch (e) { toast(e.message, true); }
+}
+
+// ── sources ──────────────────────────────────────────────────────────────────
+async function loadSources() {
+  try {
+    const sources = await api("/sources");
+    $("sources-body").innerHTML = sources.length
+      ? sources.map((s) => `
+        <tr>
+          <td>${s.id}</td>
+          <td>${esc(s.name)}<br><span class="kw">${esc(s.url)}</span></td>
+          <td class="score">${score(s.score)}</td>
+          <td>${s.post_count}</td>
+          <td><span class="pill ${s.status}">${s.status}</span></td>
+          <td class="muted">${fmt(s.last_fetched_at)}</td>
+          <td class="row">
+            <button class="btn ghost" onclick="importSource(${s.id})">import</button>
+            ${s.status === "active"
+              ? `<button class="btn ghost" onclick="setStatus(${s.id},'paused')">pause</button>`
+              : `<button class="btn ghost" onclick="setStatus(${s.id},'active')">activate</button>`}
+            <button class="btn danger" onclick="deleteSource(${s.id})">del</button>
+          </td>
+        </tr>`).join("")
+      : `<tr><td colspan="7" class="muted">no sources</td></tr>`;
+  } catch (e) { toast(e.message, true); }
+}
+
+async function createSource() {
+  const url = $("src-url").value.trim();
+  const name = $("src-name").value.trim();
+  if (!url || !name) return toast("url and name required", true);
+  try {
+    await api("/sources", { method: "POST", body: JSON.stringify({ url, name }) });
+    $("src-url").value = ""; $("src-name").value = "";
+    toast("source created");
+    loadSources();
+  } catch (e) { toast(e.message, true); }
+}
+
+async function importSource(id) {
+  try {
+    const r = await api(`/sources/${id}/import`, { method: "POST" });
+    toast(`imported ${r.posts_imported}, skipped ${r.posts_skipped}`);
+    loadSources();
+  } catch (e) { toast(e.message, true); }
+}
+
+async function setStatus(id, status) {
+  try {
+    await api(`/sources/${id}`, { method: "PATCH", body: JSON.stringify({ status }) });
+    loadSources();
+  } catch (e) { toast(e.message, true); }
+}
+
+async function deleteSource(id) {
+  if (!confirm(`Delete source ${id}?`)) return;
+  try {
+    await api(`/sources/${id}`, { method: "DELETE" });
+    toast("source deleted");
+    loadSources();
+  } catch (e) { toast(e.message, true); }
+}
+
+// ── jobs ─────────────────────────────────────────────────────────────────────
+let autoTimer = null;
+
+async function triggerJob(type) {
+  const limit = parseInt($("job-limit").value || "10", 10);
+  const map = {
+    workflow: ["/jobs/workflow", { discovery_limit: limit }],
+    import: ["/jobs/import", null],
+    discover: ["/jobs/discover", { limit }],
+  };
+  const [path, body] = map[type];
+  try {
+    const job = await api(path, { method: "POST", body: body ? JSON.stringify(body) : null });
+    toast(`${type} job ${job.id} ${job.status}`);
+    loadJobs();
+  } catch (e) { toast(e.message, true); }
+}
+
+async function loadJobs() {
+  try {
+    const jobs = await api("/jobs");
+    jobs.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+    $("jobs-body").innerHTML = jobs.length
+      ? jobs.map((j) => `
+        <tr>
+          <td class="kw">${j.id}</td>
+          <td>${j.job_type}</td>
+          <td><span class="pill ${j.status}">${j.status}</span>${j.error ? `<br><span class="kw" style="color:var(--bad)">${esc(j.error)}</span>` : ""}</td>
+          <td class="muted">${fmt(j.created_at)}</td>
+          <td class="muted">${fmt(j.finished_at)}</td>
+          <td><button class="btn ghost" onclick="jobDetail('${j.job_type}','${j.id}')">view</button></td>
+        </tr>`).join("")
+      : `<tr><td colspan="6" class="muted">no jobs</td></tr>`;
+  } catch (e) { toast(e.message, true); }
+}
+
+async function jobDetail(type, id) {
+  try {
+    const j = await api(`/jobs/${type}/${id}`);
+    $("job-detail").style.display = "block";
+    $("job-detail").innerHTML = `
+      <div class="row" style="margin-bottom:8px">
+        <h2 style="margin:0">${type} · ${id}</h2>
+        <button class="btn ghost" style="margin-left:auto" onclick="$('job-detail').style.display='none'">close</button>
+      </div>
+      <pre>${esc(JSON.stringify(j, null, 2))}</pre>`;
+    $("job-detail").scrollIntoView({ behavior: "smooth" });
+  } catch (e) { toast(e.message, true); }
+}
+
+function toggleAuto() {
+  if ($("jobs-auto").checked) {
+    autoTimer = setInterval(loadJobs, 3000);
+  } else {
+    clearInterval(autoTimer);
+  }
+}
+
+// ── profiles ─────────────────────────────────────────────────────────────────
+async function loadProfile() {
+  const name = $("profile-name").value;
+  try {
+    const p = await api(`/profiles/${name}`);
+    $("profile-content").value = p.content;
+  } catch (e) { toast(e.message, true); }
+}
+
+async function saveProfile() {
+  const name = $("profile-name").value;
+  try {
+    await api(`/profiles/${name}`, { method: "PUT", body: JSON.stringify({ content: $("profile-content").value }) });
+    toast("profile saved");
+  } catch (e) { toast(e.message, true); }
+}
+
+// ── admin ────────────────────────────────────────────────────────────────────
+async function cleanup() {
+  if (!confirm("Delete ALL sources, posts and feedback?")) return;
+  try {
+    const r = await api("/admin/cleanup", { method: "POST" });
+    toast(`deleted ${r.sources_deleted} src / ${r.posts_deleted} posts`);
+  } catch (e) { toast(e.message, true); }
+}
+
+// ── init ─────────────────────────────────────────────────────────────────────
+health();
+loadPosts();
+</script>
+</body>
+</html>

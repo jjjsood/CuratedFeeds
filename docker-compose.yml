@@ -1,0 +1,16 @@
+services:
+  api:
+    build: .
+    env_file:
+      - .env
+    ports:
+      - "8000:8000"
+    volumes:
+      - db_data:/data
+      - .:/app
+      - ~/.claude:/root/.claude
+      - ~/.claude.json:/root/.claude.json
+    restart: unless-stopped
+
+volumes:
+  db_data:
